@@ -97,10 +97,21 @@ from llm_finetuning.tuning import (
     default_lora_space,
 )
 
+# 显存估算
+from llm_finetuning.utils.memory_estimator import (
+    MemoryEstimate,
+    estimate_from_model,
+    estimate_memory,
+)
+
 # 可视化
 from llm_finetuning.visualization.plotter import TrainingVisualizer
 
 __all__ = [
+    # 显存估算
+    "estimate_memory",
+    "estimate_from_model",
+    "MemoryEstimate",
     # 配置
     "Config",
     "FinetuningMethod",

@@ -191,6 +191,53 @@ def cmd_merge(args):
     print(f"✅ 合并完成，完整模型已保存到: {args.output}")
 
 
+def cmd_estimate_memory(args):
+    """估算微调所需显存"""
+    from llm_finetuning.utils.memory_estimator import (
+        KNOWN_MODELS,
+        estimate_from_model,
+        estimate_memory,
+    )
+
+    print("💾 显存估算（经验近似，仅供量级参考）\n")
+    if args.model:
+        est = estimate_from_model(
+            args.model,
+            method=args.method,
+            precision=args.precision,
+            batch_size=args.batch_size,
+            seq_len=args.seq_len,
+            lora_rank=args.lora_rank,
+            gradient_checkpointing=args.gradient_checkpointing,
+        )
+    elif args.params_b:
+        est = estimate_memory(
+            params_b=args.params_b,
+            method=args.method,
+            precision=args.precision,
+            batch_size=args.batch_size,
+            seq_len=args.seq_len,
+            layers=args.layers,
+            hidden=args.hidden,
+            lora_rank=args.lora_rank,
+            gradient_checkpointing=args.gradient_checkpointing,
+        )
+    else:
+        print("可用内置模型速查:", ", ".join(KNOWN_MODELS))
+        print("或用 --params-b 4 --layers 32 --hidden 4096 手动指定")
+        return
+
+    print(f"  微调方法: {est.method} | 精度: {est.precision}")
+    print(f"  可训练参数: {est.trainable_params:.2e} ({est.trainable_ratio:.2%})")
+    print(f"  模型权重: {est.weights_gib:.2f} GiB")
+    print(f"  梯度: {est.gradients_gib:.2f} GiB")
+    print(f"  优化器状态: {est.optimizer_gib:.2f} GiB")
+    print(f"  激活值: {est.activations_gib:.2f} GiB")
+    print(f"  余量: {est.overhead_gib:.2f} GiB")
+    print(f"\n  👉 预计总显存: {est.total_gib:.2f} GiB")
+    print(f"  💡 {est.recommendation}")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="LLM 微调 CLI 工具",
@@ -208,6 +255,9 @@ def main():
 
   # 使用本地数据
   python scripts/cli.py train --data-path ./datasets/my_data.jsonl
+
+  # 估算 7B 模型 QLoRA 微调所需显存
+  python scripts/cli.py estimate-memory --model llama-2-7b --method qlora
         """,
     )
 
@@ -241,6 +291,27 @@ def main():
     merge_parser.add_argument("--base-model", type=str, help="基础模型")
     merge_parser.add_argument("--output", type=str, required=True, help="输出路径")
 
+    # estimate-memory 命令
+    mem_parser = subparsers.add_parser("estimate-memory", help="估算微调所需显存")
+    mem_parser.add_argument("--model", type=str, help="内置模型名（如 llama-2-7b）")
+    mem_parser.add_argument("--params-b", type=float, help="模型参数量（十亿）")
+    mem_parser.add_argument("--layers", type=int, default=32, help="Transformer 层数")
+    mem_parser.add_argument("--hidden", type=int, default=4096, help="隐藏层维度")
+    mem_parser.add_argument(
+        "--method", type=str, default="lora", choices=["full", "lora", "qlora"], help="微调方法"
+    )
+    mem_parser.add_argument(
+        "--precision",
+        type=str,
+        default="fp16",
+        choices=["fp32", "fp16", "bf16", "int8", "int4"],
+        help="训练精度",
+    )
+    mem_parser.add_argument("--batch-size", type=int, default=1, help="单卡 batch size")
+    mem_parser.add_argument("--seq-len", type=int, default=512, help="序列长度")
+    mem_parser.add_argument("--lora-rank", type=int, default=8, help="LoRA 秩")
+    mem_parser.add_argument("--gradient-checkpointing", action="store_true", help="启用梯度检查点")
+
     args = parser.parse_args()
 
     if args.command == "init":
@@ -251,6 +322,8 @@ def main():
         cmd_eval(args)
     elif args.command == "merge":
         cmd_merge(args)
+    elif args.command == "estimate-memory":
+        cmd_estimate_memory(args)
     else:
         parser.print_help()
 

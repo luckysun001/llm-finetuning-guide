@@ -328,6 +328,33 @@ run_server(DeployConfig(model_path='./checkpoints/qlora-7b', backend='transforme
 
 *注：实际显存取决于 batch size、序列长度、梯度累积等参数*
 
+### 显存估算工具
+
+不用手算，CLI 一行估算（基于权重/梯度/AdamW 状态/激活值的经验公式，零依赖、无需 GPU）：
+
+```bash
+# 用内置常见模型配置（llama-2-7b / llama-3-8b / qwen2-7b / qwen2-72b / chatglm3-6b / bloom-560m / gpt2）
+python scripts/cli.py estimate-memory --model llama-2-7b --method qlora
+
+# 手动指定模型规模
+python scripts/cli.py estimate-memory --params-b 7 --layers 32 --hidden 4096 \
+    --method full --precision fp32 --batch-size 4 --seq-len 2048
+
+# 梯度检查点可显著降低激活值占用
+python scripts/cli.py estimate-memory --model qwen2-7b --gradient-checkpointing
+```
+
+Python API：
+
+```python
+from llm_finetuning import estimate_memory
+
+est = estimate_memory(params_b=7, method="qlora", batch_size=2, seq_len=1024)
+print(est.total_gib, est.recommendation)
+```
+
+> 工具给出的是**量级参考**（含约 15% 碎片余量），实际显存受 Kernel 实现、序列打包、框架开销影响，请以实跑 `nvidia-smi` 为准。
+
 ---
 
 ## 🧪 运行测试
