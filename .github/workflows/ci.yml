@@ -25,6 +25,10 @@ jobs:
         run: poetry install --with dev
       - name: 安装 Lint 工具
         run: pip install "black==24.4.2" "isort==5.13.2" "ruff==0.6.9"
+      # pytest-cov 未写进 pyproject（避免为加一个测试插件重新生成 poetry.lock），
+      # 直接装进 poetry 虚拟环境
+      - name: 安装覆盖率插件
+        run: poetry run pip install "pytest-cov>=4.0"
       - name: Lint (ruff)
         run: ruff check .
       - name: 格式检查 (black)
@@ -32,4 +36,4 @@ jobs:
       - name: 导入顺序检查 (isort)
         run: isort --check-only .
       - name: 运行测试
-        run: poetry run pytest
+        run: poetry run pytest --cov=llm_finetuning --cov-report=term-missing --cov-fail-under=68
