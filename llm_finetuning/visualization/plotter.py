@@ -7,6 +7,55 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional
 
+# 中文字体候选：按 Windows / macOS / Linux 的常见字体名排列，命中即用
+_CJK_FONT_FAMILIES = (
+    "Microsoft YaHei",  # Windows
+    "SimHei",  # Windows
+    "PingFang SC",  # macOS
+    "Hiragino Sans GB",  # macOS
+    "Noto Sans CJK SC",  # Linux (fonts-noto-cjk)
+    "Noto Sans CJK JP",
+    "WenQuanYi Micro Hei",  # Linux (fonts-wqy-microhei)
+    "Source Han Sans SC",
+    "Arial Unicode MS",
+)
+
+# 字体只需配置一次；None 表示尚未探测
+_cjk_font_ready: Optional[bool] = None
+
+
+def _setup_cjk_font() -> bool:
+    """让 matplotlib 优先使用系统中文字体。
+
+    matplotlib 默认 font.family 落到 DejaVu Sans，而 DejaVu 不含汉字字形，
+    因此中文标签会被渲染成方框（日志里表现为大量 ``Glyph xxx missing`` 警告）。
+    这里把系统里真实存在的中文字体排到 sans-serif 回退链最前面；
+    若确实一个都没有，返回 False，由调用方决定是否提示。
+
+    Returns:
+        系统是否存在可用的中文字体
+    """
+    global _cjk_font_ready
+    if _cjk_font_ready is not None:
+        return _cjk_font_ready
+
+    try:
+        import matplotlib
+        from matplotlib import font_manager
+    except ImportError:
+        _cjk_font_ready = False
+        return False
+
+    installed = {f.name for f in font_manager.fontManager.ttflist}
+    matched = [name for name in _CJK_FONT_FAMILIES if name in installed]
+    if matched:
+        matplotlib.rcParams["font.sans-serif"] = matched + ["DejaVu Sans"]
+    # 中文字体普遍缺 U+2212（真减号），关掉 unicode minus 免得分轴负号变方框
+    matplotlib.rcParams["axes.unicode_minus"] = False
+
+    _cjk_font_ready = bool(matched)
+    return _cjk_font_ready
+
 
 class TrainingVisualizer:
     """训练可视化工具"""
@@ -26,6 +75,8 @@ class TrainingVisualizer:
         try:
             import matplotlib.pyplot as plt
             import numpy as np
+
+            _setup_cjk_font()
 
             plt.figure(figsize=(10, 6))
 
@@ -77,6 +128,8 @@ class TrainingVisualizer:
             import matplotlib.pyplot as plt
             import numpy as np
 
+            _setup_cjk_font()
+
             plt.figure(figsize=(10, 6))
 
             steps = np.arange(len(learning_rates))
@@ -111,6 +164,8 @@ class TrainingVisualizer:
         try:
             import matplotlib.pyplot as plt
             import numpy as np
+
+            _setup_cjk_font()
 
             # 提取数据
             checkpoint_names = list(metrics.keys())
@@ -174,6 +229,8 @@ class TrainingVisualizer:
         try:
             import matplotlib.pyplot as plt
             import numpy as np
+
+            _setup_cjk_font()
 
             plt.figure(figsize=(10, 6))
 
