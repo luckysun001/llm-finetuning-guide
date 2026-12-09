@@ -12,6 +12,22 @@ from llm_finetuning.methods.lora import LoRAFinetuner, QLoRAFinetuner
 from llm_finetuning.visualization.plotter import TrainingVisualizer
 
 
+def _dataset_class() -> Any:
+    """按需导入 ``datasets.Dataset``，缺失时给出可直接执行的安装命令。
+
+    ``datasets`` 属于 ``minimal`` / ``full`` extra，只装了基础依赖的环境里
+    ``load_data`` 会直接抛裸 ImportError，用户看不出该补装什么。
+    """
+    try:
+        from datasets import Dataset
+    except ImportError as exc:
+        raise ImportError(
+            "加载本地数据集需要 datasets 库，请安装："
+            'pip install -e ".[minimal]"（或单独 pip install "datasets>=2.14,<3.0"）'
+        ) from exc
+    return Dataset
+
+
 class TrainingCallback:
     """训练回调基类"""
 
@@ -86,18 +102,18 @@ class FinetuningEngine:
 
         if dataset_path:
             if dataset_path.endswith(".jsonl"):
-                from datasets import Dataset
+                Dataset = _dataset_class()
 
                 data = loader.load_from_jsonl(dataset_path)
                 dataset = Dataset.from_list(data)
             elif dataset_path.endswith(".json"):
-                from datasets import Dataset
+                Dataset = _dataset_class()
 
                 data = loader.load_from_json(dataset_path)
                 dataset = Dataset.from_list(data)
             elif dataset_path.endswith(".csv"):
                 df = loader.load_from_csv(dataset_path)
-                from datasets import Dataset
+                Dataset = _dataset_class()
 
                 dataset = Dataset.from_pandas(df)
             else:

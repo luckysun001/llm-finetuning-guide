@@ -1,6 +1,9 @@
 """训练引擎测试：只覆盖不触发真实模型下载/训练的部分。"""
 
 import json
+import sys
+
+import pytest
 
 from llm_finetuning.config import Config, FinetuningMethod
 from llm_finetuning.engine import FinetuningEngine, TrainingCallback
@@ -58,6 +61,16 @@ class TestLoadData:
 
         assert len(train) > 0 and len(eval_) > 0
         assert len(train) + len(eval_) == len(rows)
+
+    def test_missing_datasets_reports_install_hint(self, tmp_path, monkeypatch):
+        """datasets 不可用时应提示补装 extra，而不是抛裸 ImportError"""
+        path = tmp_path / "data.jsonl"
+        path.write_text('{"instruction": "a", "input": "", "output": "b"}\n', encoding="utf-8")
+        monkeypatch.setitem(sys.modules, "datasets", None)
+        engine = FinetuningEngine(make_config(tmp_path))
+
+        with pytest.raises(ImportError, match=r"\[minimal\]"):
+            engine.load_data(dataset_path=str(path))
 
     def test_unsupported_extension_raises(self, tmp_path):
         path = tmp_path / "data.txt"
