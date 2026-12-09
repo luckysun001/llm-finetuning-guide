@@ -5,7 +5,7 @@
 
 import json
 import os
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 import pandas as pd
 
@@ -41,7 +41,7 @@ class DatasetLoader:
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
         print(f"✅ 加载了 {len(data)} 条数据")
-        return data
+        return cast(List[Dict[str, Any]], data)
 
     def load_from_jsonl(self, filepath: str) -> List[Dict[str, Any]]:
         """从 JSONL 文件加载数据"""
@@ -52,14 +52,14 @@ class DatasetLoader:
                 if line.strip():
                     data.append(json.loads(line))
         print(f"✅ 加载了 {len(data)} 条数据")
-        return data
+        return cast(List[Dict[str, Any]], data)
 
     def load_from_csv(self, filepath: str, **kwargs) -> pd.DataFrame:
         """从 CSV 文件加载数据"""
         print(f"📄 从 CSV 加载数据: {filepath}")
         df = pd.read_csv(filepath, **kwargs)
         print(f"✅ 加载了 {len(df)} 行数据")
-        return df
+        return cast(pd.DataFrame, df)
 
     def load_from_parquet(self, filepath: str, **kwargs) -> pd.DataFrame:
         """从 Parquet 文件加载数据"""
@@ -96,7 +96,7 @@ class DataPreprocessor:
         # 设置 labels（对于因果语言模型，labels = input_ids）
         tokenized["labels"] = tokenized["input_ids"].copy()
 
-        return tokenized
+        return cast(Dict[str, Any], tokenized)
 
     def tokenize_instruction(
         self,
@@ -142,7 +142,7 @@ class DataPreprocessor:
         )
 
         tokenized["labels"] = tokenized["input_ids"].copy()
-        return tokenized
+        return cast(Dict[str, Any], tokenized)
 
     def tokenize_chat(
         self,
@@ -168,7 +168,7 @@ class DataPreprocessor:
         )
 
         tokenized["labels"] = tokenized["input_ids"].copy()
-        return tokenized
+        return cast(Dict[str, Any], tokenized)
 
     def _format_conversation(self, conversation: List[Dict[str, str]]) -> str:
         """格式化多轮对话"""

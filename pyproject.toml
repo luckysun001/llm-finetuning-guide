@@ -84,3 +84,11 @@ line_length = 100
 [tool.ruff.lint]
 select = ["F", "B"]
 ignore = ["F403"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+# datasets / evaluate / matplotlib 等可选依赖缺存根属环境问题，不是本项目类型错误
+disable_error_code = ["import-untyped", "import-not-found", "attr-defined"]

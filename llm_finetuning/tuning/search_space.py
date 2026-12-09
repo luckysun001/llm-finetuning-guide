@@ -18,7 +18,7 @@ import itertools
 import math
 import random
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, List, Optional, Sequence
+from typing import Any, Dict, Iterator, List, Optional, Sequence, cast
 
 __all__ = ["Parameter", "SearchSpace"]
 
@@ -75,7 +75,7 @@ class Parameter:
         if self.kind == "categorical":
             return list(self.values or [])
 
-        low, high = float(self.low), float(self.high)
+        low, high = float(cast(float, self.low)), float(cast(float, self.high))
         if self.kind == "int" or self.kind == "int_log":
             n = min(max_points, int(high) - int(low) + 1)
             if n <= 1:
@@ -114,7 +114,7 @@ class Parameter:
         if self.kind == "categorical":
             return rng.choice(self.values or [])
 
-        low, high = float(self.low), float(self.high)
+        low, high = float(cast(float, self.low)), float(cast(float, self.high))
         if self.kind == "uniform":
             return rng.uniform(low, high)
         if self.kind == "loguniform":

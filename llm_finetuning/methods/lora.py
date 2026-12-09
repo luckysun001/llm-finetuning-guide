@@ -4,9 +4,9 @@ Low-Rank Adaptation of Large Language Models
 """
 
 import os
-from typing import Any, Optional
+from typing import Any, Optional, cast
 
-from llm_finetuning.config import Config, LoRAConfig, QLoRAConfig
+from llm_finetuning.config import Config, LoRAConfig, QLoRAConfig, QuantizationLevel
 
 
 class LoRAFinetuner:
@@ -14,9 +14,10 @@ class LoRAFinetuner:
 
     def __init__(self, config: Config):
         self.config = config
-        self.model = None
-        self.tokenizer = None
-        self.peft_config = None
+        # 可选依赖（transformers/peft）延迟加载，属性在 setup() 后才有具体类型
+        self.model: Any = None
+        self.tokenizer: Any = None
+        self.peft_config: Any = None
 
     def setup_peft_config(self) -> Any:
         """设置 PEFT 配置"""
@@ -31,7 +32,7 @@ class LoRAFinetuner:
                 lora_alpha=lora_config.lora_alpha,
                 target_modules=lora_config.target_modules,
                 lora_dropout=lora_config.lora_dropout,
-                bias=lora_config.bias,
+                bias=cast(Any, lora_config.bias),
                 task_type=TaskType.CAUSAL_LM,
             )
 
@@ -92,7 +93,7 @@ class LoRAFinetuner:
         try:
             from peft import get_peft_model
 
-            self.model = get_peft_model(self.model, self.peft_config)
+            self.model = get_peft_model(self.model, cast(Any, self.peft_config))
             print("✅ LoRA 适配器已应用")
             self.model.print_trainable_parameters()
 
@@ -195,7 +196,7 @@ class QLoRAFinetuner(LoRAFinetuner):
         # 确保使用 QLoRA 配置
         if not hasattr(config, "lora_config") or not isinstance(config.lora_config, QLoRAConfig):
             config.lora_config = QLoRAConfig()
-            config.quantization_level = "int4"
+            config.quantization_level = QuantizationLevel.INT4
 
     def setup_peft_config(self) -> Any:
         """设置 QLoRA 配置"""

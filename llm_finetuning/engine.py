@@ -48,8 +48,8 @@ class FinetuningEngine:
 
     def __init__(self, config: Config):
         self.config = config
-        self.finetuner: Optional[Any] = None
-        self.evaluator: Optional[ModelEvaluator] = None
+        self.finetuner: Any = None
+        self.evaluator: Any = None
         self.visualizer = TrainingVisualizer(
             os.path.join(config.training.output_dir, "visualizations")
         )
@@ -123,8 +123,8 @@ class FinetuningEngine:
             )
 
         print("✅ 数据集准备完成")
-        print(f"   训练集: {len(train_dataset)} 条")
-        print(f"   验证集: {len(eval_dataset)} 条")
+        print(f"   训练集: {len(train_dataset or [])} 条")
+        print(f"   验证集: {len(eval_dataset or [])} 条")
 
         return train_dataset, eval_dataset
 

@@ -4,7 +4,7 @@
 
 import os
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 
 @dataclass
@@ -70,8 +70,8 @@ class ModelEvaluator:
         dataloader = DataLoader(eval_dataset, batch_size=batch_size, shuffle=False)
 
         self.model.eval()
-        total_loss = 0
-        num_tokens = 0
+        total_loss: float = 0.0
+        num_tokens: float = 0
 
         with torch.no_grad():
             for batch in tqdm(dataloader, desc="评估中"):
@@ -100,7 +100,7 @@ class ModelEvaluator:
         self,
         predictions: List[str],
         references: List[List[str]],
-    ) -> float:
+    ) -> Optional[float]:
         """计算 BLEU 分数"""
         try:
             from evaluate import load
@@ -110,7 +110,7 @@ class ModelEvaluator:
             results = bleu.compute(predictions=predictions, references=references)
             bleu_score = results["bleu"]
             print(f"✅ BLEU 分数: {bleu_score:.4f}")
-            return bleu_score
+            return float(bleu_score)
 
         except ImportError:
             print("⚠️  evaluate 模块未安装，跳过 BLEU 计算")
@@ -132,7 +132,7 @@ class ModelEvaluator:
                 f"✅ ROUGE-1: {results['rouge1']:.4f}, ROUGE-2: {results['rouge2']:.4f}, "
                 f"ROUGE-L: {results['rougeL']:.4f}"
             )
-            return results
+            return cast(Dict[str, float], results)
 
         except ImportError:
             print("⚠️  evaluate 模块未安装，跳过 ROUGE 计算")
