@@ -82,5 +82,5 @@ line_length = 100
 
 
 [tool.ruff.lint]
-select = ["F"]
+select = ["F", "B"]
 ignore = ["F403"]

@@ -37,8 +37,8 @@ class LoRAFinetuner:
 
             return self.peft_config
 
-        except ImportError:
-            raise ImportError("peft 模块未安装，请执行: pip install peft")
+        except ImportError as e:
+            raise ImportError("peft 模块未安装，请执行: pip install peft") from e
 
     def load_model_and_tokenizer(self) -> tuple:
         """加载预训练模型和分词器"""
@@ -82,7 +82,7 @@ class LoRAFinetuner:
         except ImportError as e:
             raise ImportError(
                 f"transformers 或 torch 未安装: {e}\n" f"请执行: pip install torch transformers"
-            )
+            ) from e
 
     def apply_lora(self) -> Any:
         """应用 LoRA 适配器到模型"""
@@ -98,8 +98,8 @@ class LoRAFinetuner:
 
             return self.model
 
-        except ImportError:
-            raise ImportError("peft 模块未安装，请执行: pip install peft")
+        except ImportError as e:
+            raise ImportError("peft 模块未安装，请执行: pip install peft") from e
 
     def train(self, train_dataset, eval_dataset=None, callbacks=None):
         """训练模型"""
@@ -156,7 +156,7 @@ class LoRAFinetuner:
             raise ImportError(
                 f"trl 或 transformers 模块未安装: {e}\n"
                 f"请执行: pip install trl transformers accelerate"
-            )
+            ) from e
 
     def save_model(self, output_dir: Optional[str] = None):
         """保存 LoRA 适配器"""

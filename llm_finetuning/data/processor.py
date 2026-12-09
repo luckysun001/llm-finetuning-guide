@@ -32,8 +32,8 @@ class DatasetLoader:
             print(f"✅ 数据集加载完成: {dataset}")
             return dataset
 
-        except ImportError:
-            raise ImportError("datasets 模块未安装: pip install datasets")
+        except ImportError as e:
+            raise ImportError("datasets 模块未安装: pip install datasets") from e
 
     def load_from_json(self, filepath: str) -> List[Dict[str, Any]]:
         """从 JSON 文件加载数据"""
@@ -267,7 +267,7 @@ def create_sample_instruction_dataset(
         "Transformer架构",
     ]
 
-    for i in range(num_samples):
+    for _ in range(num_samples):
         topic = random.choice(topics)
         instruction = random.choice(instructions).format(topic, random.choice(topics))
 

@@ -53,7 +53,7 @@ def create_alpaca_style_dataset(output_path: str, num_samples: int = 200):
     ]
 
     samples = []
-    for i in range(num_samples):
+    for _ in range(num_samples):
         topic1 = random.choice(topics)
         topic2 = random.choice([t for t in topics if t != topic1])
         instruction = random.choice(instruction_templates).format(topic1, topic2)

@@ -151,7 +151,7 @@ class ModelEvaluator:
         print(f"🔮 生成 {num_samples} 个示例预测...")
         samples = []
 
-        for i, prompt in enumerate(prompts[:num_samples]):
+        for prompt in prompts[:num_samples]:
             inputs = self.tokenizer(prompt, return_tensors="pt").to(self.model.device)
 
             with torch.no_grad():
