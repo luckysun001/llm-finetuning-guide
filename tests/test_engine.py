@@ -49,6 +49,13 @@ class TestFinetuningEngineInit:
 
 class TestLoadData:
     def test_loads_local_jsonl_and_splits(self, tmp_path):
+        # datasets 属于 minimal/full extra，CI 只装基础依赖（与 test_processor 的
+        # pyarrow 用例同一处理方式），环境不具备时跳过而不是伪装成通过
+        try:
+            from datasets import Dataset  # noqa: F401
+        except ImportError as exc:
+            pytest.skip(f"datasets 不可用（可选 extra）: {exc}")
+
         path = tmp_path / "data.jsonl"
         rows = [{"instruction": f"任务{i}", "input": "", "output": f"结果{i}"} for i in range(20)]
         path.write_text(

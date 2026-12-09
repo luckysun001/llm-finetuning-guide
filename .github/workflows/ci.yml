@@ -30,11 +30,9 @@ jobs:
       - name: 安装类型检查工具
         run: poetry run pip install "mypy==1.11.2"
       # pytest-cov 未写进 pyproject（避免为加一个测试插件重新生成 poetry.lock），
-      # 直接装进 poetry 虚拟环境。
-      # datasets 属于 minimal/full extra，不装的话 load_data 的 jsonl/json/csv 分支
-      # 在 CI 里根本无法执行（测试只会覆盖到 ImportError 分支），因此一并装上。
-      - name: 安装覆盖率插件与可选数据依赖
-        run: poetry run pip install "pytest-cov>=4.0" "datasets>=2.14,<3.0"
+      # 直接装进 poetry 虚拟环境
+      - name: 安装覆盖率插件
+        run: poetry run pip install "pytest-cov>=4.0"
       - name: Lint (ruff)
         run: ruff check .
       - name: 格式检查 (black)
