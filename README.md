@@ -46,6 +46,8 @@
 | **全参指令微调** | ✅ 已实现 | 100% | 全参数微调示例 |
 | **AdaLoRA** | ✅ 配置已支持 | ~10% 全参 | 自适应秩分配（训练中动态裁剪奇异值） |
 | **IA³** | ✅ 配置已支持 | ~1% 全参 | 逐通道缩放向量，极轻量 |
+| **DPO** | ✅ 已实现 | 同 LoRA + 参考模型前向 | 直接偏好优化，不需要奖励模型 |
+| **ORPO** | ✅ 已实现 | 同 LoRA | 几率比偏好优化，不需要参考模型 |
 
 AdaLoRA / IA³ 由 `methods/adapters.py` 生成对应的 PEFT 配置（`AdaLoraConfig` / `IA3Config`），
 可直接在 `LoRAFinetuner` 中复用：
@@ -59,9 +61,51 @@ print(build_peft_config_dict(config))   # 不装 peft 也能查看配置字典
 
 > 两者只有配置工厂，没有独立的 Trainer 子类——`peft` 的 `get_peft_model` 对这两种配置同样适用。
 
+### 🎯 偏好对齐（DPO / ORPO）
+
+SFT 只告诉模型"正确答案是什么"，偏好对齐额外告诉它"两个都能用的回答里哪个更好"。
+数据格式见 [`datasets/README.md`](datasets/README.md)，每行一条：
+
+```json
+{"prompt": "贷款审批被拒后怎么回复客户", "chosen": "说明依据并给出补救路径", "rejected": "直接说不批"}
+```
+
+```python
+from llm_finetuning import Config, FinetuningMethod
+from llm_finetuning.methods import load_preference_pairs, PreferenceFinetuner
+
+pairs = load_preference_pairs("datasets/preferences.jsonl")  # 格式问题一次全部报出
+
+config = Config("Qwen/Qwen2.5-7B-Instruct", finetuning_method=FinetuningMethod.DPO)
+print(config.preference.beta)         # 0.1，KL 惩罚 / OR 项权重
+print(config.training.learning_rate)  # 5e-7，偏好对齐不能用 SFT 的学习率
+
+finetuner = PreferenceFinetuner(config)
+finetuner.load_model_and_tokenizer()
+finetuner.apply_lora()
+finetuner.train(pairs)
+finetuner.save_model()
+```
+
+几点说明：
+
+- 训练器由 TRL 提供（`DPOTrainer` / `ORPOTrainer`），按需导入。**ORPOTrainer 是 TRL 0.8
+  才加入的**，因此 `pyproject.toml` 的 `trl` 约束已提到 `>=0.8,<1`；装了老版本会收到
+  明确的版本提示，而不是一个莫名其妙的 `ImportError`。
+- DPO / ORPO 的损失与偏好准确率有纯 Python 实现（`dpo_loss` / `orpo_total_loss` /
+  `preference_accuracy`），无 GPU、无 trl 也能验证数学与数据格式。
+- 偏好数据必须保留 `prompt/chosen/rejected` 三列原样交给 TRL；引擎对这两种方法会
+  跳过 SFT 的分词步骤，否则三列被压成 `input_ids` 后就没有偏好信号了。
+- 偏好对齐后**不用困惑度评估**：它优化的是相对偏好而非似然，困惑度没有可比性，
+  请用 `preference_accuracy`。`run_full_pipeline` 会明确跳过并在返回值里标注
+  `evaluation_skipped=True`，不编造指标。
+- P-Tuning / Prefix Tuning / Prompt Tuning 已从 `FinetuningMethod` 移除：此前声明了
+  三个枚举却直接 `raise ValueError`，需要这几类方法请直接用 peft 原生 API。
+
 ### 📊 评估体系
 
 - **困惑度 (Perplexity)** — 语言模型质量评估（已实现）
+- **偏好准确率 (Preference Accuracy)** — chosen 奖励高于 rejected 的比例（已实现）
 - **自定义指标** — 支持扩展评估逻辑（已实现）
 
 ### 📦 模型导出（`export/`）
@@ -148,7 +192,8 @@ llm-finetuning-guide/
 │   ├── methods/                # 微调方法
 │   │   ├── __init__.py
 │   │   ├── lora.py             # LoRA/QLoRA 训练器
-│   │   └── adapters.py         # PEFT 配置工厂（LoRA/QLoRA/AdaLoRA/IA³）
+│   │   ├── adapters.py         # PEFT 配置工厂（LoRA/QLoRA/AdaLoRA/IA³）
+│   │   └── preference.py       # DPO/ORPO：偏好数据、损失、TRL 训练器
 │   │
 │   ├── tuning/                 # 超参数搜索（纯标准库）
 │   │   ├── __init__.py

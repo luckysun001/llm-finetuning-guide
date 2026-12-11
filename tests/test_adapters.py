@@ -123,11 +123,12 @@ def test_build_peft_config_dict_full_finetuning():
     assert payload["peft_type"] == "NONE"
 
 
-def test_build_peft_config_dict_rejects_unsupported_method():
-    config = Config("dummy-model", finetuning_method=FinetuningMethod.LORA)
-    config.finetuning_method = FinetuningMethod.P_TUNING
-    with pytest.raises(ValueError, match="暂不支持生成"):
-        build_peft_config_dict(config)
+def test_removed_prompt_methods_fail_at_config_load(tmp_path):
+    """P-Tuning / Prefix Tuning / Prompt Tuning 已从枚举移除，旧配置需明确报错。"""
+    path = tmp_path / "legacy.yaml"
+    path.write_text("model_name_or_path: dummy\nfinetuning_method: p_tuning\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        Config.from_yaml(str(path))
 
 
 def test_build_peft_config_dict_does_not_require_peft():
@@ -156,4 +157,4 @@ def test_get_method_defaults_covers_all_peft_methods():
 
 
 def test_get_method_defaults_unknown_method_returns_empty():
-    assert get_method_defaults(FinetuningMethod.PREFIX_TUNING) == {}
+    assert get_method_defaults("prefix_tuning") == {}  # type: ignore[arg-type]

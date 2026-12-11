@@ -8,16 +8,21 @@ from typing import Any, Dict, List, Optional
 
 
 class FinetuningMethod(str, Enum):
-    """微调方法枚举"""
+    """微调方法枚举
+
+    只包含仓库真正跑得通的方法。P-Tuning / Prefix Tuning / Prompt Tuning 曾在此
+    声明，但 ``build_peft_config_dict`` 对它们直接 ``raise ValueError``、引擎也
+    没有对应训练路径——写着支持却一用就炸，属于配置说谎；已移除。需要这几类
+    方法请直接使用 peft 原生 API。
+    """
 
     FULL = "full"  # 全参数微调
     LORA = "lora"  # Low-Rank Adaptation
     QLORA = "qlora"  # Quantized LoRA (4-bit)
     ADALORA = "adalora"  # Adaptive LoRA
     IA3 = "ia3"  # Infused Adapter by Inhibiting and Amplifying Inner Activations
-    P_TUNING = "p_tuning"  # P-Tuning
-    PREFIX_TUNING = "prefix_tuning"  # Prefix Tuning
-    PROMPT_TUNING = "prompt_tuning"  # Prompt Tuning
+    DPO = "dpo"  # Direct Preference Optimization（偏好对齐）
+    ORPO = "orpo"  # Odds Ratio Preference Optimization（偏好对齐）
 
 
 class QuantizationLevel(str, Enum):
@@ -121,6 +126,24 @@ class IA3Config(LoRAConfig):
 
 
 @dataclass
+class PreferenceConfig:
+    """偏好对齐配置（DPO / ORPO 共用）
+
+    ``beta`` 在 DPO 中控制偏离参考模型的惩罚强度，在 ORPO 中是 odds-ratio
+    损失项的权重；两者语义相近但不可直接互相调参，因此分开给出推荐默认值。
+    """
+
+    beta: float = 0.1  # DPO: KL 惩罚系数；ORPO: OR 损失权重
+    max_length: int = 512  # prompt + chosen/rejected 拼接后的总长度
+    max_prompt_length: int = 128  # prompt 单独截断长度
+    loss_type: str = "sigmoid"  # DPO 损失形式：sigmoid / hinge / ipo
+    label_smoothing: float = 0.0  # 偏好标签平滑，缓解过拟合
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class TrainingConfig:
     """训练配置"""
 
@@ -211,6 +234,9 @@ class Config:
         self.training = TrainingConfig(output_dir=output_dir)
         self.data = DataConfig()
         self.evaluation = EvaluationConfig()
+        # 偏好对齐参数对所有方法都存在，便于 YAML 往返时结构稳定；
+        # 只有 DPO / ORPO 的训练路径会真正读它。
+        self.preference = PreferenceConfig()
 
         # 根据微调方法设置默认配置
         self._setup_method_defaults()
@@ -252,6 +278,14 @@ class Config:
             self.training.learning_rate = 5e-6
             self.training.gradient_checkpointing = True
 
+        elif self.finetuning_method in (
+            FinetuningMethod.DPO,
+            FinetuningMethod.ORPO,
+        ):
+            # 偏好对齐用远小于 SFT 的学习率：目标是在已有指令遵循能力上做微调，
+            # 学习率过大会直接把模型推向"永远给长回答"的退化方向。
+            self.training.learning_rate = 5e-7
+
     def save_to_yaml(self, filepath: str):
         """保存配置到 YAML 文件"""
         import yaml
@@ -264,6 +298,7 @@ class Config:
             "training": self.training.to_dict(),
             "data": asdict(self.data),
             "evaluation": asdict(self.evaluation),
+            "preference": self.preference.to_dict(),
         }
 
         if hasattr(self, "lora_config"):
@@ -302,6 +337,12 @@ class Config:
             for k, v in config_dict["evaluation"].items():
                 if hasattr(config.evaluation, k):
                     setattr(config.evaluation, k, v)
+
+        # 偏好对齐配置（对所有方法都保留，切换方法后参数不丢）
+        if "preference" in config_dict and config_dict["preference"]:
+            for k, v in config_dict["preference"].items():
+                if hasattr(config.preference, k):
+                    setattr(config.preference, k, v)
 
         # 更新 LoRA / QLoRA 配置（仅在该方法下存在 lora_config 时生效）
         if "lora" in config_dict and hasattr(config, "lora_config"):

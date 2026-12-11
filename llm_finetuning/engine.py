@@ -9,6 +9,7 @@ from llm_finetuning.config import Config, FinetuningMethod
 from llm_finetuning.data.processor import DataPreprocessor, DatasetLoader, DatasetSplitter
 from llm_finetuning.evaluation.evaluator import ModelEvaluator
 from llm_finetuning.methods.lora import LoRAFinetuner, QLoRAFinetuner
+from llm_finetuning.methods.preference import PreferenceFinetuner
 from llm_finetuning.visualization.plotter import TrainingVisualizer
 
 
@@ -183,7 +184,9 @@ class FinetuningEngine:
         """设置微调器"""
         method = self.config.finetuning_method
 
-        if method in [FinetuningMethod.LORA, FinetuningMethod.ADALORA, FinetuningMethod.IA3]:
+        if method in (FinetuningMethod.DPO, FinetuningMethod.ORPO):
+            self.finetuner = PreferenceFinetuner(self.config)
+        elif method in [FinetuningMethod.LORA, FinetuningMethod.ADALORA, FinetuningMethod.IA3]:
             self.finetuner = LoRAFinetuner(self.config)
         elif method == FinetuningMethod.QLORA:
             self.finetuner = QLoRAFinetuner(self.config)
@@ -208,11 +211,16 @@ class FinetuningEngine:
     ) -> Any:
         """执行完整的训练流程"""
         # 1. 预处理数据
-        tokenized_train, tokenized_eval = self.prepare_tokenized_data(
-            train_dataset,
-            eval_dataset,
-            tokenize_func,
-        )
+        # 偏好数据必须保留 prompt/chosen/rejected 三列原样交给 TRL；走 SFT 的
+        # 分词路径会把三列压成 input_ids，TRL 就再也拿不到偏好信号了。
+        if self.config.finetuning_method in (FinetuningMethod.DPO, FinetuningMethod.ORPO):
+            tokenized_train, tokenized_eval = train_dataset, eval_dataset
+        else:
+            tokenized_train, tokenized_eval = self.prepare_tokenized_data(
+                train_dataset,
+                eval_dataset,
+                tokenize_func,
+            )
 
         # 2. 开始训练
         print("\n🎯 训练阶段")
@@ -337,18 +345,28 @@ class FinetuningEngine:
         trainer = self.train(train_dataset, eval_dataset, tokenize_func)
 
         # 3. 评估
-        eval_result = self.evaluate(eval_dataset, tokenize_func)
+        # 偏好对齐优化的是相对偏好而非似然，困惑度没有可比性；通用评估器也不
+        # 认识 prompt/chosen/rejected 三列，跳过而不是给出一个假指标。
+        if self.config.finetuning_method in (FinetuningMethod.DPO, FinetuningMethod.ORPO):
+            eval_result = None
+            print("\n⏭️  跳过困惑度评估；偏好对齐请用 preference_accuracy 单独评估")
+        else:
+            eval_result = self.evaluate(eval_dataset, tokenize_func)
 
         print("\n" + "=" * 70)
         print("🎉 所有流程完成！")
         print("=" * 70)
         print(f"📁 输出目录: {self.config.training.output_dir}")
-        print(f"📊 最终困惑度: {eval_result.perplexity:.2f}")
+        if eval_result is None:
+            print("📊 困惑度评估：已跳过（偏好对齐）")
+        else:
+            print(f"📊 最终困惑度: {eval_result.perplexity:.2f}")
         print("=" * 70)
 
         return {
             "trainer": trainer,
             "evaluation": eval_result,
+            "evaluation_skipped": eval_result is None,
             "output_dir": self.config.training.output_dir,
         }
 
